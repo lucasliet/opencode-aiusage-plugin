@@ -436,6 +436,51 @@ describe("summarizeEntry", () => {
     expect(rows[1]?.text).toContain("↑ 79pts");
   });
 
+  test("lists each named anthropic quota per window instead of the highest percent", () => {
+    const vendor = entry({
+      id: "anthropic",
+      display_name: "Claude",
+      metrics: [
+        metric({ label: "Session (5h)", percent: 17, value: "17%", detail: "Resets in 1h 43m · 19% elapsed · 17pts under", severity: "low", window_secs: 18000 }),
+        metric({ label: "Weekly (7d)", percent: 59, value: "59%", detail: "Resets in 3d 15h · 42% elapsed · 7pts ahead", severity: "mid", window_secs: 604800 }),
+        metric({ label: "Fable (7d)", percent: 76, value: "76%", detail: "Resets in 3d 15h · 66% elapsed", severity: "high", window_secs: 604800 }),
+      ],
+    });
+    const rows = summarizeEntry(vendor);
+    expect(rows.map((r) => r.label)).toEqual(["5h", "7d · Weekly", "7d · Fable"]);
+    expect(rows[0]?.text).toContain("17%");
+    expect(rows[1]?.text).toContain("59%");
+    expect(rows[2]?.text).toContain("76%");
+  });
+
+  test("keeps the full label when an anthropic quota has no window suffix", () => {
+    const vendor = entry({
+      id: "anthropic",
+      display_name: "Claude",
+      metrics: [
+        metric({ label: "Session (5h)", percent: 17, value: "17%", detail: "Resets in 1h 43m", severity: "low", window_secs: 18000 }),
+        metric({ label: "Weekly (7d)", percent: 59, value: "59%", detail: "Resets in 3d 15h", severity: "mid", window_secs: 604800 }),
+        metric({ label: "Extra", percent: 76, value: "76%", detail: "Resets in 3d 15h", severity: "high", window_secs: 604800 }),
+      ],
+    });
+    const rows = summarizeEntry(vendor);
+    expect(rows.map((r) => r.label)).toEqual(["5h", "7d · Weekly", "7d · Extra"]);
+  });
+
+  test("falls back to the generic summary for anthropic without 5h/7d windows", () => {
+    const vendor = entry({
+      id: "anthropic",
+      display_name: "Claude",
+      metrics: [
+        metric({ label: "Daily", percent: 10, value: "10%", detail: "Resets in 3h", severity: "low", window_secs: 86400 }),
+      ],
+    });
+    const rows = summarizeEntry(vendor);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.label).toBe("1d");
+    expect(rows[0]?.text).toContain("10%");
+  });
+
   test("keeps the 5h, 7d and 30d windows for opencode-go", () => {
     const vendor = entry({
       id: "opencode-go",

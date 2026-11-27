@@ -74,6 +74,36 @@ function monthlyLlmMetric(entry: UsageEntry): UsageMetric | null {
  */
 const PER_MODEL_ENTRY_IDS: ReadonlySet<string> = new Set(["antigravity", "cursor"]);
 
+/**
+ * Anthropic meters Session, Weekly and Fable as independent quotas that share the
+ * 5h/7d windows, so each quota gets its own row named after its metric
+ * ("7d · Weekly", "7d · Fable") instead of collapsing into the highest percent.
+ */
+const NAMED_QUOTA_ENTRY_IDS: ReadonlySet<string> = new Set(["anthropic"]);
+
+/** Drops a trailing parenthesized window suffix: "Fable (7d)" → "Fable". */
+function quotaName(label: string): string {
+  return label.replace(/\s*\([^)]*\)\s*$/, "").trim();
+}
+
+function summarizeNamedQuotas(entry: UsageEntry): UsageRow[] {
+  const windows = [SHORT_WINDOW_SECS, WEEKLY_WINDOW_SECS];
+  const rows: UsageRow[] = [];
+  for (const windowSecs of windows) {
+    const windowMetrics = entry.metrics.filter((metric) => metric.window_secs === windowSecs);
+    if (windowMetrics.length === 0) continue;
+    if (windowMetrics.length === 1) {
+      rows.push({ label: windowLabel(windowSecs), text: formatMetricLine(windowMetrics[0]!) });
+      continue;
+    }
+    for (const metric of windowMetrics) {
+      const name = quotaName(metric.label) || metric.label;
+      rows.push({ label: `${windowLabel(windowSecs)} · ${name}`, text: formatMetricLine(metric) });
+    }
+  }
+  return rows;
+}
+
 function summarizePerModel(entry: UsageEntry): UsageRow[] {
   const models = [...new Set(entry.metrics.map((metric) => metric.label))];
   const windows = [...new Set(entry.metrics.map((metric) => metric.window_secs))].sort((a, b) => {
@@ -98,11 +128,16 @@ function summarizePerModel(entry: UsageEntry): UsageRow[] {
 /**
  * Compact per-vendor rows: at most the 5h and 7d windows (highest-percent metric each),
  * plus a 30d row exclusively for opencode-go. Antigravity and Cursor report
- * independent per-model quotas, so each model gets its own row.
+ * independent per-model quotas, and anthropic independent named quotas (Weekly/Fable),
+ * so each gets its own row instead of being collapsed into the highest percent.
  * Vendors with neither window fall back to a single row from their first metric.
  */
 export function summarizeEntry(entry: UsageEntry): UsageRow[] {
   const metrics = entry.metrics ?? [];
+  if (NAMED_QUOTA_ENTRY_IDS.has(entry.id)) {
+    const rows = summarizeNamedQuotas(entry);
+    if (rows.length > 0) return rows;
+  }
   if (PER_MODEL_ENTRY_IDS.has(entry.id)) {
     const rows = summarizePerModel(entry);
     if (rows.length > 0) return rows;
