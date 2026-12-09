@@ -1,6 +1,6 @@
 {
   "name": "opencode-aiusage-plugin",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Show ai-usagebar subscription quotas in the OpenCode TUI",
   "repository": {
     "type": "git",
