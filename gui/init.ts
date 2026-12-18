@@ -72,9 +72,9 @@ export default plugin.defineWindow((ctx) => {
   const refresh = () => {
     const current = ++attempt;
     task.spawn(async () => {
-      const response = await Server.RpcAsync<UsageResponse>("aiusage", "usage", {});
+      const response = await Server.RpcAsync<{ output: UsageResponse }>("aiusage", "usage", {});
       if (attempt !== current) return;
-      const payload = response.ok ? response.json : undefined;
+      const payload = response.ok ? response.json?.output : undefined;
       if (response.ok && payload?.ok) {
         state = { tag: "ready", response: payload, updatedAt: Date.now() };
       } else {
