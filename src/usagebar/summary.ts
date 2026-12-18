@@ -10,6 +10,12 @@ export interface UsageRow {
   group?: string;
 }
 
+/** One summarized row paired with the metric it was built from. */
+export interface UsageRowMetric {
+  row: UsageRow;
+  metric: UsageMetric;
+}
+
 const WINDOW_UNITS: ReadonlyArray<{ suffix: string; secs: number }> = [
   { suffix: "d", secs: 86400 },
   { suffix: "h", secs: 3600 },
@@ -86,25 +92,26 @@ function quotaName(label: string): string {
   return label.replace(/\s*\([^)]*\)\s*$/, "").trim();
 }
 
-function summarizeNamedQuotas(entry: UsageEntry): UsageRow[] {
+function summarizeNamedQuotas(entry: UsageEntry): UsageRowMetric[] {
   const windows = [SHORT_WINDOW_SECS, WEEKLY_WINDOW_SECS];
-  const rows: UsageRow[] = [];
+  const rows: UsageRowMetric[] = [];
   for (const windowSecs of windows) {
     const windowMetrics = entry.metrics.filter((metric) => metric.window_secs === windowSecs);
     if (windowMetrics.length === 0) continue;
     if (windowMetrics.length === 1) {
-      rows.push({ label: windowLabel(windowSecs), text: formatMetricLine(windowMetrics[0]!) });
+      const metric = windowMetrics[0]!;
+      rows.push({ row: { label: windowLabel(windowSecs), text: formatMetricLine(metric) }, metric });
       continue;
     }
     for (const metric of windowMetrics) {
       const name = quotaName(metric.label) || metric.label;
-      rows.push({ label: `${windowLabel(windowSecs)} · ${name}`, text: formatMetricLine(metric) });
+      rows.push({ row: { label: `${windowLabel(windowSecs)} · ${name}`, text: formatMetricLine(metric) }, metric });
     }
   }
   return rows;
 }
 
-function summarizePerModel(entry: UsageEntry): UsageRow[] {
+function summarizePerModel(entry: UsageEntry): UsageRowMetric[] {
   const models = [...new Set(entry.metrics.map((metric) => metric.label))];
   const windows = [...new Set(entry.metrics.map((metric) => metric.window_secs))].sort((a, b) => {
     if (a === b) return 0;
@@ -117,22 +124,21 @@ function summarizePerModel(entry: UsageEntry): UsageRow[] {
       entry.metrics
         .filter((metric) => metric.label === model && metric.window_secs === windowSecs)
         .map((metric) => ({
-          group: model,
-          label: windowLabel(windowSecs),
-          text: formatMetricLine(metric),
+          row: { group: model, label: windowLabel(windowSecs), text: formatMetricLine(metric) },
+          metric,
         })),
     ),
   );
 }
 
 /**
- * Compact per-vendor rows: at most the 5h and 7d windows (highest-percent metric each),
- * plus a 30d row exclusively for opencode-go. Antigravity and Cursor report
- * independent per-model quotas, and anthropic independent named quotas (Weekly/Fable),
- * so each gets its own row instead of being collapsed into the highest percent.
- * Vendors with neither window fall back to a single row from their first metric.
+ * Compact per-vendor rows paired with the metric each row came from: at most the 5h and 7d windows
+ * (highest-percent metric each), plus a 30d row exclusively for opencode-go. Antigravity and Cursor
+ * report independent per-model quotas, and anthropic independent named quotas (Weekly/Fable), so
+ * each gets its own row instead of being collapsed into the highest percent. Vendors with neither
+ * window fall back to a single row from their first metric.
  */
-export function summarizeEntry(entry: UsageEntry): UsageRow[] {
+export function summarizeEntryMetrics(entry: UsageEntry): UsageRowMetric[] {
   const metrics = entry.metrics ?? [];
   if (NAMED_QUOTA_ENTRY_IDS.has(entry.id)) {
     const rows = summarizeNamedQuotas(entry);
@@ -146,11 +152,20 @@ export function summarizeEntry(entry: UsageEntry): UsageRow[] {
   const weekly = highestPercent(metrics.filter((m) => m.window_secs === WEEKLY_WINDOW_SECS));
   const monthly = monthlyLlmMetric(entry);
   const picked = [short, weekly, monthly].filter((m): m is UsageMetric => m !== null);
-  const rows = picked.length > 0 ? picked : metrics.length > 0 ? [metrics[0]!] : [];
-  return rows.map((metric) => ({
-    label: metric === monthly ? "30d" : windowLabel(metric.window_secs),
-    text: formatMetricLine(metric),
+  const selected = picked.length > 0 ? picked : metrics.length > 0 ? [metrics[0]!] : [];
+  return selected.map((metric) => ({
+    row: { label: metric === monthly ? "30d" : windowLabel(metric.window_secs), text: formatMetricLine(metric) },
+    metric,
   }));
+}
+
+/**
+ * Compact per-vendor rows; see {@link summarizeEntryMetrics} for how the rows are selected.
+ * @param entry - One vendor reported by ai-usagebar.
+ * @returns The rows the TUI renders for that vendor.
+ */
+export function summarizeEntry(entry: UsageEntry): UsageRow[] {
+  return summarizeEntryMetrics(entry).map((item) => item.row);
 }
 
 export function formatEntryHeader(entry: UsageEntry): string {

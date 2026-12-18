@@ -3,26 +3,13 @@ import { Plugin } from "@opencode/plugin/tui";
 import { createSignal } from "solid-js";
 import type { UsageDocument } from "./src/usagebar/types.ts";
 import { fetchUsage } from "./src/usagebar/client.ts";
+import { readUsageOptions } from "./src/usagebar/options.ts";
 import { UsagePanel } from "./src/tui/usage-panel.tsx";
 
 export default Plugin.define({
   id: "aiusage.tui",
   setup(context) {
-    const options = (context.options ?? {}) as {
-      binary?: unknown;
-      args?: unknown;
-      timeoutMs?: unknown;
-      refreshSeconds?: unknown;
-    };
-    const binary = typeof options.binary === "string" && options.binary !== "" ? options.binary : "ai-usagebar";
-    const args = Array.isArray(options.args) && options.args.every((arg) => typeof arg === "string")
-      ? (options.args as string[])
-      : [];
-    const timeoutMs = typeof options.timeoutMs === "number" ? options.timeoutMs : undefined;
-    const refreshSeconds = Math.max(
-      typeof options.refreshSeconds === "number" ? options.refreshSeconds : 300,
-      30,
-    );
+    const { binary, args, timeoutMs, refreshSeconds } = readUsageOptions(context.options);
 
     const [doc, setDoc] = createSignal<UsageDocument | null>(null);
     const [error, setError] = createSignal<string | null>(null);
