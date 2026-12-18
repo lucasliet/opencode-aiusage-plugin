@@ -4,7 +4,7 @@
   "description": "Show ai-usagebar subscription quotas in the OpenCode TUI and Desktop",
   "repository": {
     "type": "git",
-    "url": "https://github.com/lucasliet/opencode-aiusage-plugin.git"
+    "url": "git+https://github.com/lucasliet/opencode-aiusage-plugin.git"
   },
   "homepage": "https://github.com/lucasliet/opencode-aiusage-plugin#readme",
   "bugs": {
