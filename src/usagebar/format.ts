@@ -18,6 +18,16 @@ export function parsePace(detail: string | null | undefined): PaceInfo | null {
   return null;
 }
 
+/** Extrai a fração da janela já decorrida do detail ("42% elapsed" → 0.42), ou null quando ausente. */
+export function parseElapsedFraction(detail: string | null | undefined): number | null {
+  if (!detail) return null;
+  const m = detail.match(/(\d+(?:\.\d+)?)\s*%\s+elapsed/i);
+  if (!m) return null;
+  const percent = Number.parseFloat(m[1] ?? "");
+  if (Number.isNaN(percent)) return null;
+  return Math.min(Math.max(percent / 100, 0), 1);
+}
+
 /** Risco = pace "ahead"; sem pace no detail, fallback para severity high/critical. Sem percent numérico nunca é risco. */
 export function isMetricAtRisk(m: UsageMetric): boolean {
   if (typeof m.percent !== "number" || Number.isNaN(m.percent)) return false;

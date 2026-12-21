@@ -10,6 +10,7 @@ interface UsageRowPayload {
   label: string;
   text: string;
   percent?: number;
+  elapsed?: number;
   severity: Severity;
 }
 
@@ -44,6 +45,9 @@ type PanelState =
 const ICON = "window-analytics";
 const DEFAULT_REFRESH_SECONDS = 300;
 const MIN_REFRESH_SECONDS = 30;
+const BAR_HEIGHT = 5;
+const MARKER_OVERHANG = 3;
+const MARKER_WIDTH = 2;
 
 const TONE_BY_SEVERITY: Record<Severity, "success" | "accent" | "warning" | "danger"> = {
   low: "success",
@@ -51,6 +55,34 @@ const TONE_BY_SEVERITY: Record<Severity, "success" | "accent" | "warning" | "dan
   high: "warning",
   critical: "danger",
 };
+
+/**
+ * Draws a row's progress bar with a thin marker at the share of the quota window already elapsed,
+ * so the gap between the fill and the marker shows whether usage is ahead of or under pace.
+ * @param row - The summarized row; the marker is omitted when it carries no elapsed fraction.
+ */
+function paceProgressBar(row: UsageRowPayload) {
+  const bar = ui.progressBar({
+    value: row.percent ?? 0,
+    max: 100,
+    tone: TONE_BY_SEVERITY[row.severity] ?? "accent",
+    height: BAR_HEIGHT,
+    pin: { left: 0, right: 0, top: MARKER_OVERHANG },
+    label: `${row.label}: ${row.percent ?? 0}%`,
+  });
+  const frame = { grow: 1, h: BAR_HEIGHT + 2 * MARKER_OVERHANG } as const;
+  if (row.elapsed === undefined) return ui.box(frame, [bar]);
+  const elapsed = Math.min(Math.max(row.elapsed, 0), 1);
+  const marker = ui.row(
+    { pin: { left: 0, right: 0, top: 0, bottom: 0 }, help: `${Math.round(elapsed * 100)}% of the window elapsed` },
+    [
+      ui.box({ grow: elapsed }),
+      ui.box({ w: MARKER_WIDTH, h: "full", fill: "text-strong", radius: 1 }),
+      ui.box({ grow: 1 - elapsed }),
+    ],
+  );
+  return ui.box(frame, [bar, marker]);
+}
 
 /**
  * Desktop half of the plugin: a titlebar pill showing the riskiest quota and an "AI usage" panel
@@ -90,14 +122,7 @@ export default plugin.defineWindow((ctx) => {
   const renderRow = (row: UsageRowPayload, index: number) =>
     ui.row({ key: `row-${index}`, gap: 8, align: "center" }, [
       ui.text(row.label, { size: 11, color: "text-weak", w: 92, noWrap: true, truncate: true, help: row.text }),
-      ui.progressBar({
-        value: row.percent ?? 0,
-        max: 100,
-        tone: TONE_BY_SEVERITY[row.severity] ?? "accent",
-        height: 5,
-        grow: 1,
-        label: `${row.label}: ${row.percent ?? 0}%`,
-      }),
+      paceProgressBar(row),
       ui.text(row.percent === undefined ? "—" : `${row.percent}%`, {
         size: 11,
         mono: true,

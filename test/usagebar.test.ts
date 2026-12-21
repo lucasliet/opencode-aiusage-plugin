@@ -3,6 +3,7 @@ import {
   formatFooterLabel,
   getRiskyEntries,
   isMetricAtRisk,
+  parseElapsedFraction,
   parsePace,
   riskiestMetric,
   severityRank,
@@ -179,6 +180,22 @@ const doc: UsageDocument = {
   primary: "zai",
   entries: [openaiEntry, zaiEntry, kimiEntry, commandcodeEntry],
 };
+
+describe("parseElapsedFraction", () => {
+  test("reads the elapsed share as a fraction", () => {
+    expect(parseElapsedFraction("Resets in 4d 0h · 42% elapsed · 51pts ahead")).toBe(0.42);
+    expect(parseElapsedFraction("Resets in 4h 59m · 0% elapsed · on track")).toBe(0);
+  });
+
+  test("clamps values above the window", () => {
+    expect(parseElapsedFraction("Resets in 0h · 130% elapsed")).toBe(1);
+  });
+
+  test("null when detail carries no elapsed share", () => {
+    expect(parseElapsedFraction("Resets in 2d 15h")).toBeNull();
+    expect(parseElapsedFraction(null)).toBeNull();
+  });
+});
 
 describe("parsePace", () => {
   test("ahead kind with points", () => {

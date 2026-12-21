@@ -47,7 +47,9 @@ The same plugin entry also loads a Desktop part (`./gui-experimental`); there is
 register. On the native Desktop 2.6+, a titlebar pill appears only while some metric is at risk
 (over pace or high/critical severity), showing the riskiest vendor and percentage. Clicking it
 opens the **AI usage** panel — also available from the side panel's `+` launcher — with one card per
-vendor and a progress bar per window. The palette command refreshes both parts.
+vendor and a progress bar per window. A thin marker on each bar shows how much of the window has
+already elapsed: a fill short of the marker is under pace, past it is ahead. The marker is drawn
+only for windows that report an elapsed share. The palette command refreshes both parts.
 
 - The Desktop sandbox cannot spawn processes, so its part asks the plugin's server part over RPC
   (`./rpc`, capability `server-rpc`).

@@ -1,6 +1,6 @@
 import type { Severity, UsageDocument } from "./types.ts";
 import { formatEntryError, formatEntryHeader, summarizeEntryMetrics } from "./summary.ts";
-import { getRiskyEntries } from "./format.ts";
+import { getRiskyEntries, parseElapsedFraction } from "./format.ts";
 
 /** One summarized row as the Desktop GUI renders it. */
 export interface UsageRowView {
@@ -8,6 +8,8 @@ export interface UsageRowView {
   label: string;
   text: string;
   percent?: number;
+  /** Fraction of the quota window already elapsed (0.42 = 42%), where the pace marker sits. */
+  elapsed?: number;
   severity: Severity;
 }
 
@@ -48,11 +50,13 @@ export function buildUsageView(doc: UsageDocument): UsageView {
       rows: summarizeEntryMetrics(entry).map(({ row, metric }) => {
         const percent =
           typeof metric.percent === "number" && !Number.isNaN(metric.percent) ? metric.percent : undefined;
+        const elapsed = parseElapsedFraction(metric.detail);
         return {
           ...(row.group === undefined ? {} : { group: row.group }),
           label: row.label,
           text: row.text,
           ...(percent === undefined ? {} : { percent }),
+          ...(elapsed === null ? {} : { elapsed }),
           severity: metric.severity,
         };
       }),

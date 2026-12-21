@@ -135,6 +135,25 @@ describe("buildUsageView", () => {
     expect(buildUsageView(document([zai])).risk).toBeUndefined();
   });
 
+  test("carries the elapsed fraction only when the detail reports it", () => {
+    const withElapsed = entry({
+      id: "openai",
+      display_name: "Codex",
+      metrics: [
+        metric({
+          label: "Codex weekly",
+          percent: 70,
+          value: "70%",
+          detail: "Resets in 5d 3h · 26% elapsed · 44pts ahead",
+          window_secs: 604800,
+        }),
+      ],
+    });
+
+    expect(buildUsageView(document([withElapsed])).entries[0]?.rows[0]?.elapsed).toBe(0.26);
+    expect(buildUsageView(document([anthropic])).entries[0]?.rows[0]?.elapsed).toBeUndefined();
+  });
+
   test("omits the percent when the metric has none", () => {
     const row = buildUsageView(document([percentless])).entries[0]?.rows[0];
 

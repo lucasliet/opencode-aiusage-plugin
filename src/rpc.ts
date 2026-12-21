@@ -9,6 +9,7 @@ const USAGE_ROW = {
     label: { type: "string" },
     text: { type: "string" },
     percent: { type: "number" },
+    elapsed: { type: "number" },
     severity: SEVERITY,
   },
   required: ["label", "text", "severity"],
